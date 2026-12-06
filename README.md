@@ -2,7 +2,7 @@
 
 The Federation tools directory: every working NextXus tool collected in one place, organized by category. It is for anyone in the Federation who wants to find the right tool without hunting across sites.
 
-**Live:** https://keywebco.github.io/nextxus-tools/
+**Live:** https://next-xus.net/nextxus-tools/
 
 ## What's listed
 
@@ -19,4 +19,4 @@ The Federation tools directory: every working NextXus tool collected in one plac
 
 ---
 
-Part of the [NextXus Federation](https://keywebco.github.io).
+Part of the [NextXus Federation](https://next-xus.net/).

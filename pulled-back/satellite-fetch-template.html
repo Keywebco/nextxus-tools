@@ -121,7 +121,7 @@
 <body>
 
   <header class="nx-header">
-    <a class="nx-brand" href="https://nextxus.online">NX · FEDERATION</a>
+    <a class="nx-brand" href="https://next-xus.org/core/">NX · FEDERATION</a>
     <span class="nx-badge">SATELLITE NODE · [SITE NAME]</span>
   </header>
 
@@ -132,7 +132,7 @@
   </main>
 
   <footer class="nx-footer">
-    <p>A satellite node of the <a href="https://nextxus.online">NextXus Federation</a> &nbsp;·&nbsp; <a href="https://nextxus.org">Library</a> &nbsp;·&nbsp; <a href="https://next-xus.com">Store</a> &nbsp;·&nbsp; <a href="https://nextxus.studio">Sanctuary</a></p>
+    <p>A satellite node of the <a href="https://next-xus.org/core/">NextXus Federation</a> &nbsp;·&nbsp; <a href="https://next-xus.net/nextxus-org-sovereign/">Library</a> &nbsp;·&nbsp; <a href="https://next-xus.net/next-xus-com-sovereign/">Store</a> &nbsp;·&nbsp; <a href="https://next-xus.net/nextxus-studio-sovereign/">Sanctuary</a></p>
     <p style="margin-top:8px;">Protocol: NX-CORE-IDENTITY &nbsp;·&nbsp; Truth Before Comfort</p>
   </footer>
 
@@ -160,7 +160,7 @@
         const clean = md.split('\n').filter(l => !l.startsWith('#') || l.startsWith('##')).join('\n');
         el.innerHTML = marked.parse(clean);
       } catch (err) {
-        el.innerHTML = '<p style="color:rgba(255,100,100,0.8)">Content unavailable. <a href="https://nextxus.online">Visit the Federation.</a></p>';
+        el.innerHTML = '<p style="color:rgba(255,100,100,0.8)">Content unavailable. <a href="https://next-xus.org/core/">Visit the Federation.</a></p>';
         console.warn('NextXus satellite fetch error:', err);
       }
     }

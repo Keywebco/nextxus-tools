@@ -17,7 +17,7 @@ large numbers of users and design requests: **document the design procedure so i
 ## 1. Free core: iframe embed (v1 — build this)
 
 ```html
-<iframe src="https://keywebco.github.io/plexus-relay/embed.html?theme=high-contrast&limit=30&site=mysite"
+<iframe src="https://next-xus.net/plexus-relay/embed.html?theme=high-contrast&limit=30&site=mysite"
         title="Federation Pigeon Board"
         sandbox="allow-scripts allow-same-origin"
         style="width:100%;height:480px;border:0"></iframe>
