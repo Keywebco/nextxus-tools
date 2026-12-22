@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NHCF Video Background Maker</title>
+<style>body{margin:0;background:linear-gradient(160deg,#111827,#4b5563,#111827);color:#fff;font-family:Arial,sans-serif;text-align:center;padding:12px}canvas{width:min(96vw,960px);aspect-ratio:16/9;background:#000;border:3px solid #e5e7eb;border-radius:12px}button,input,select{margin:6px;padding:12px;background:linear-gradient(#fff,#cbd5e1);color:#111827;border:2px solid #fff;border-radius:999px;font-size:17px;font-weight:bold}.step{background:#e5e7eb;color:#111827;border-radius:16px;padding:12px;width:140px}.steps{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.icon{font-size:42px}#status{font-size:20px;color:#e5e7eb}</style></head><body>
+<h1>NHCF Video Background Maker</h1><p id="status">Loading…</p>
+<div class="steps"><div class="step"><div class="icon">🎬</div><b>1 Add clip</b></div><div class="step"><div class="icon">✨</div><b>2 Pick effect</b></div><div class="step"><div class="icon">🎵</div><b>3 Sound</b></div><div class="step"><div class="icon">🔑</div><b>4 Paste code</b></div><div class="step"><div class="icon">⬇️</div><b>5 Export</b></div></div>
+<canvas id="canvas" width="1280" height="720"></canvas><br>
+<div style="background:#fff;color:#111827;border-radius:18px;padding:16px;margin:12px auto;max-width:760px"><div style="font-size:34px">🎬 START HERE: ADD VIDEO</div><input type="file" id="videoFile" accept="video/*" style="font-size:20px"><div>Flashy moving background shows first. Audio layer second, upload later.</div></div><label>🎵 Audio layer — add later <input type="file" id="audioFile" accept="audio/*"></label>
+<label>✨ Effect <select id="effect"><option value="fractal">Fractal</option><option value="sparks">Sparks</option><option value="lines">Lines</option><option value="shapes">Shapes</option></select></label>
+<label>Intensity <input type="range" id="amount" min="5" max="100" value="50"></label><br>
+<button id="playBtn" type="button">▶ Play</button><button id="pauseBtn" type="button">⏸ Pause</button><button id="stopBtn" type="button">⏹ Stop</button><button id="muteBtn" type="button">🔇 Remove Audio</button><button id="saveBtn" type="button">💾 Save</button><button id="loadBtn" type="button">📂 Load</button><button id="shareBtn" type="button">🔗 Share</button><button id="recordBtn" type="button">⬇ Record Export</button><a id="downloadLink" download="nhcf-background.webm"></a>
+<p>🔑 Online code <input id="codeBox" placeholder="Paste access code"><button id="checkBtn" type="button">Check Code</button></p>
+<p>$8 forever download · online subscription access code</p>
+<video id="video" loop playsinline muted style="display:none"></video><audio id="audio" loop></audio>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var canvas=$('canvas'),ctx=canvas.getContext('2d'),video=$('video'),audio=$('audio'),status=$('status');
+var playing=true,t=0,muted=false;
+function say(s){status.textContent=s}
+function branch(px,py,ang,len,d){if(d<=0||len<4)return;var nx=px+Math.cos(ang)*len,ny=py+Math.sin(ang)*len;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(nx,ny);ctx.stroke();branch(nx,ny,ang-.45+Math.sin(t/35)*.18,len*.72,d-1);branch(nx,ny,ang+.45+Math.cos(t/35)*.18,len*.72,d-1)}
+function draw(){if(playing)t++;ctx.fillStyle='#111827';ctx.fillRect(0,0,1280,720);if(video.readyState>1){try{ctx.drawImage(video,0,0,1280,720)}catch(e){}}
+var g=ctx.createLinearGradient(0,0,1280,720);g.addColorStop(0,'#111827');g.addColorStop(.5,'#6b7280');g.addColorStop(1,'#e5e7eb');ctx.globalAlpha=.55;ctx.fillStyle=g;ctx.fillRect(0,0,1280,720);ctx.globalAlpha=1;for(var w=0;w<8;w++){ctx.beginPath();for(var px=0;px<=1280;px+=40){ctx.lineTo(px,360+Math.sin(px/120+t/18+w)*90+w*28)}ctx.strokeStyle='rgba(255,255,255,.35)';ctx.stroke()}var n=Number($('amount').value),fx=$('effect').value;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.fillStyle='rgba(229,231,235,.95)';ctx.lineWidth=3;
+if(fx==='fractal')branch(640,710,-Math.PI/2,160,8);
+else if(fx==='sparks'){for(var i=0;i<n*5;i++){ctx.beginPath();ctx.arc((i*197+t*8)%1280,(i*113+t*4)%720,3,0,7);ctx.fill()}}
+else if(fx==='lines'){for(var j=0;j<n;j++){ctx.beginPath();ctx.moveTo(0,j*720/n);ctx.lineTo(1280,720-j*720/n+Math.sin(t/18+j)*35);ctx.stroke()}}
+else{for(var k=0;k<n;k++){ctx.save();ctx.translate((k*173+t*2)%1280,(k*97)%720);ctx.rotate(t/45+k);ctx.strokeRect(-28,-28,56,56);ctx.restore()}}
+requestAnimationFrame(draw)}
+$('videoFile').addEventListener('change',function(e){if(e.target.files[0]){video.src=URL.createObjectURL(e.target.files[0]);video.muted=muted||!!audio.src;video.play();playing=true;say('Video clip added and playing.')}});
+$('audioFile').addEventListener('change',function(e){if(e.target.files[0]){audio.src=URL.createObjectURL(e.target.files[0]);audio.play();say('Audio track added.')}});
+$('playBtn').addEventListener('click',function(){playing=true;if(video.src)video.play();if(audio.src&&!muted)audio.play();say('Playing.')});
+$('pauseBtn').addEventListener('click',function(){playing=false;video.pause();audio.pause();say('Paused.')});
+$('stopBtn').addEventListener('click',function(){playing=false;video.pause();audio.pause();try{video.currentTime=0;audio.currentTime=0}catch(e){}t=0;say('Stopped.')});
+$('muteBtn').addEventListener('click',function(){muted=!muted;audio.muted=muted;video.muted=muted||!!audio.src;$('muteBtn').textContent=muted?'🔊 Restore Audio':'🔇 Remove Audio';say(muted?'Audio removed.':'Audio restored.')});
+$('saveBtn').addEventListener('click',function(){try{localStorage.setItem('nhcfMaker',JSON.stringify({effect:$('effect').value,amount:$('amount').value}));say('Saved on this device.')}catch(e){say('Save blocked by browser.')}});
+$('loadBtn').addEventListener('click',function(){try{var d=JSON.parse(localStorage.getItem('nhcfMaker')||'{}');if(d.effect)$('effect').value=d.effect;if(d.amount)$('amount').value=d.amount;say('Saved project loaded.')}catch(e){say('No saved project found.')}});
+$('shareBtn').addEventListener('click',function(){var url=location.href;if(navigator.share){navigator.share({title:'NHCF Video Background Maker',url:url})}else if(navigator.clipboard){navigator.clipboard.writeText(url);say('Link copied.')}else say(url)});
+$('checkBtn').addEventListener('click',function(){say($('codeBox').value.trim()?'Code entered. Online check needs deployed backend.':'Paste access code first.')});
+$('recordBtn').addEventListener('click',function(){try{var stream=canvas.captureStream(30);if(!muted){[audio,video].forEach(function(el){try{if(el.src&&el.captureStream){el.captureStream().getAudioTracks().forEach(function(tr){stream.addTrack(tr)})}}catch(e){}})}var rec=new MediaRecorder(stream);var chunks=[];rec.ondataavailable=function(e){chunks.push(e.data)};rec.onstop=function(){var a=$('downloadLink');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));a.textContent='⬇ Download Video';say('Export ready. Tap Download Video.')};rec.start();say('Recording 5 seconds…');setTimeout(function(){rec.stop()},5000)}catch(e){say('Export not supported in this browser.')}});
+say('Working. Pick effect or add clip.');draw();
+})();
+</script></body></html>
