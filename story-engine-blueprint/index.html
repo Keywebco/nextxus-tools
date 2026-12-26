@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Engine Blueprint</title>
+<style>
+  :root{--bg:#fafaf8;--fg:#1a1a1a;--muted:#666;--line:#ddd;--accent:#2a5d8f;--note:#f3f3ef;--warn:#b45309;--ok:#2f7d4f}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:960px;margin:0 auto;padding:2rem 1.25rem 6rem;line-height:1.55;color:var(--fg);background:var(--bg);font-size:18px}
+  header{border-bottom:2px solid var(--fg);padding-bottom:1rem;margin-bottom:1.5rem}
+  h1{font-size:1.7rem;margin:0 0 .3rem}.sub{color:var(--muted);font-size:.9rem;margin:0}
+  h2{font-size:1.1rem;margin:2.2rem 0 .6rem;padding-bottom:.3rem;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:.5rem}
+  h2 .num{color:var(--accent);font-variant-numeric:tabular-nums}
+  .field{margin:.8rem 0}label{display:block;font-weight:600;font-size:.88rem;margin-bottom:.25rem}
+  .hint{font-size:.78rem;color:var(--muted);margin-bottom:.3rem}
+  textarea,input[type=text],select{width:100%;font-family:inherit;font-size:.95rem;padding:.55rem;border:1px solid #bbb;border-radius:4px;background:#fff;color:var(--fg)}
+  textarea{min-height:4.2rem;resize:vertical}
+  textarea:focus,input:focus,select:focus{outline:3px solid var(--accent);outline-offset:1px}
+  .row{display:flex;gap:1rem;flex-wrap:wrap}.row>.field{flex:1 1 200px}
+  .note{background:var(--note);border-left:3px solid var(--accent);padding:.65rem .85rem;font-size:.84rem;margin:1rem 0;border-radius:0 4px 4px 0}
+  .toolbar{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);padding:.6rem 0;margin-bottom:1rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:.9rem;padding:.55rem .9rem;cursor:pointer;border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:4px;min-height:48px}
+  button:hover{background:var(--accent);color:#fff}
+  button.danger{border-color:var(--warn);color:var(--warn)}button.danger:hover{background:var(--warn);color:#fff}
+  button.ok{border-color:var(--ok);color:var(--ok)}button.ok:hover{background:var(--ok);color:#fff}
+  .card{border:1px solid var(--line);border-radius:6px;padding:1rem;margin:.8rem 0;background:#fff;position:relative}
+  .card .remove{position:absolute;top:.5rem;right:.5rem;font-size:.8rem;padding:.2rem .6rem;min-height:36px;border-color:#999;color:#555}
+  .status{font-size:.85rem;color:var(--muted);margin-left:auto}
+  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+  .invalid{border-color:var(--warn)!important;background:#fff8f0}
+  .val-list{font-size:.9rem}.val-ok{color:var(--ok);font-weight:700}.val-warn{color:var(--warn);font-weight:700}
+  #promptPanel{display:none}#promptPanel.open{display:block}
+  pre.prompt-out{background:#1e1e1e;color:#e8e8e8;padding:1rem;border-radius:6px;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto;font-size:.9rem}
+  @media print{.toolbar,button,.remove{display:none!important}body{max-width:none;padding:1rem;background:#fff}textarea,input{border:none;border-bottom:1px solid #ccc}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><h1>Story Engine Blueprint</h1><p class="sub">Content-neutral scaffold for fiction-generation pipelines. Autosaves in this browser.</p></header>
+<div class="toolbar" role="toolbar" aria-label="Blueprint actions">
+  <button type="button" id="exportBtn" class="ok">Export JSON</button>
+  <button type="button" id="importBtn">Import JSON</button>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <button type="button" id="printBtn">Print / PDF</button>
+  <button type="button" id="promptBtn">Assemble Draft Prompt</button>
+  <button type="button" id="clearBtn" class="danger">Clear</button>
+  <span class="status" id="status" aria-live="polite">Ready</span>
+</div>
+<div id="validation" aria-live="polite"></div>
+<section id="promptPanel"><h2>Assembled Draft Prompt</h2><pre class="prompt-out" id="promptOut"></pre><button type="button" id="copyPrompt">Copy Prompt</button></section>
+
+<form id="blueprintForm">
+<h2><span class="num">§1</span> Project</h2>
+<div class="field"><label for="p-title">Title</label><input type="text" id="p-title" data-path="project.title"></div>
+<div class="row">
+<div class="field"><label for="p-genre">Genre / subgenre</label><input type="text" id="p-genre" data-path="project.genre"></div>
+<div class="field"><label for="p-tone">Tone &amp; register</label><input type="text" id="p-tone" data-path="project.tone"></div>
+</div>
+<div class="row">
+<div class="field"><label for="p-length">Length</label><input type="text" id="p-length" data-path="project.length" placeholder="e.g. novel, 80,000 words"></div>
+<div class="field"><label for="p-pov">Point of view</label><input type="text" id="p-pov" data-path="project.pov" placeholder="e.g. close third, past tense"></div>
+</div>
+
+<h2><span class="num">§2</span> Voice</h2>
+<div class="field"><label for="v-voice">Voice</label><div class="hint">Sentence rhythm, diction, distance, what the narration notices.</div><textarea id="v-voice" data-path="voice.voice"></textarea></div>
+<div class="field"><label for="v-exemplars">Exemplars</label><div class="hint">Short passages or references that sound right.</div><textarea id="v-exemplars" data-path="voice.exemplars"></textarea></div>
+<div class="field"><label for="v-banned">Banned moves / clichés</label><textarea id="v-banned" data-path="voice.banned"></textarea></div>
+
+<h2><span class="num">§3</span> Characters</h2>
+<div class="note">State tracking: update each character's state as scenes change them.</div>
+<div id="characters"></div>
+<button type="button" id="addCharacter">Add Character</button>
+
+<h2><span class="num">§4</span> Scenes</h2>
+<div class="note">Every scene: goal, obstacle, turn, outcome, sensory palette.</div>
+<div id="scenes"></div>
+<button type="button" id="addScene">Add Scene</button>
+
+<h2><span class="num">§5</span> Continuity Log</h2>
+<div id="continuity"></div>
+<button type="button" id="addContinuity">Add Continuity Entry</button>
+
+<h2><span class="num">§6</span> Draft Prompt</h2>
+<div class="field"><label for="prompt-draft">Draft prompt</label><div class="hint">Instruction template an engine assembles with the fields above. Use {{title}}, {{genre}}, {{voice}} placeholders if wanted.</div><textarea id="prompt-draft" data-path="prompt.draftPrompt" style="min-height:8rem"></textarea></div>
+
+<h2><span class="num">§7</span> Revision Rubric</h2>
+<div class="field"><label for="r-continuity">Continuity check</label><textarea id="r-continuity" data-path="rubric.continuityCheck"></textarea></div>
+<div class="field"><label for="r-craft">Craft check</label><textarea id="r-craft" data-path="rubric.craftCheck"></textarea></div>
+<div class="field"><label for="r-revision">Revision loop</label><textarea id="r-revision" data-path="rubric.revision"></textarea></div>
+</form>
+<footer>Story Engine Blueprint v1 · Export matches <code>schema/blueprint.schema.json</code> · Data stays in your browser until you export.</footer>
+<script>
+"use strict";
+const KEY="story-engine-blueprint-v1";
+const blank=()=>({version:1,project:{title:"",genre:"",tone:"",length:"",pov:""},voice:{voice:"",exemplars:"",banned:""},prompt:{draftPrompt:""},rubric:{continuityCheck:"",craftCheck:"",revision:""},characters:[],scenes:[],continuityLog:[]});
+let state=blank();
+try{const s=localStorage.getItem(KEY);if(s)state=Object.assign(blank(),JSON.parse(s));}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function setPath(o,p,v){const a=p.split(".");let x=o;for(let i=0;i<a.length-1;i++)x=x[a[i]];x[a[a.length-1]]=v;}
+function gp(o,p){let x=o;for(const k of p.split("."))x=x?.[k];return x??"";}
+function save(){$("status").textContent="Saving…";try{localStorage.setItem(KEY,JSON.stringify(state));$("status").textContent="Autosaved "+new Date().toLocaleTimeString();}catch(e){$("status").textContent="Autosave failed: "+e.message;}validate();}
+function field(label,val,attrs,area){return `<div class="field"><label>${label}</label>${area?`<textarea ${attrs}>${esc(val)}</textarea>`:`<input type="text" ${attrs} value="${esc(val)}">`}</div>`;}
+function renderCards(){
+  $("characters").innerHTML=state.characters.map((c,i)=>`<div class="card"><button type="button" class="remove" data-remove="characters" data-i="${i}">Remove</button><strong>Character ${i+1}</strong>${field("Name",c.name,`data-list="characters" data-i="${i}" data-k="name"`)}<div class="row">${field("Want",c.want,`data-list="characters" data-i="${i}" data-k="want"`,1)}${field("Need",c.need,`data-list="characters" data-i="${i}" data-k="need"`,1)}</div><div class="row">${field("Wound",c.wound,`data-list="characters" data-i="${i}" data-k="wound"`,1)}${field("State",c.state,`data-list="characters" data-i="${i}" data-k="state"`,1)}</div>${field("Tells",c.tells,`data-list="characters" data-i="${i}" data-k="tells"`,1)}</div>`).join("")||"<p>No characters yet.</p>";
+  $("scenes").innerHTML=state.scenes.map((s,i)=>`<div class="card"><button type="button" class="remove" data-remove="scenes" data-i="${i}">Remove</button><strong>Scene ${i+1}</strong>${field("Scene ID",s.id,`data-list="scenes" data-i="${i}" data-k="id"`)}${field("Goal",s.goal,`data-list="scenes" data-i="${i}" data-k="goal"`,1)}${field("Obstacle",s.obstacle,`data-list="scenes" data-i="${i}" data-k="obstacle"`,1)}${field("Turn",s.turn,`data-list="scenes" data-i="${i}" data-k="turn"`,1)}${field("Outcome",s.outcome,`data-list="scenes" data-i="${i}" data-k="outcome"`,1)}${field("Sensory palette",s.senses,`data-list="scenes" data-i="${i}" data-k="senses"`,1)}</div>`).join("")||"<p>No scenes yet.</p>";
+  $("continuity").innerHTML=state.continuityLog.map((c,i)=>`<div class="card"><button type="button" class="remove" data-remove="continuityLog" data-i="${i}">Remove</button>${field("Entry "+(i+1),c.entry,`data-list="continuityLog" data-i="${i}" data-k="entry"`,1)}</div>`).join("")||"<p>No continuity entries yet.</p>";
+}
+function render(){document.querySelectorAll("[data-path]").forEach(el=>el.value=gp(state,el.dataset.path));renderCards();validate();}
+function validate(){
+  const issues=[];
+  if(!state.project.title.trim())issues.push("Project title is empty.");
+  if(!state.characters.length)issues.push("No characters yet.");
+  state.characters.forEach((c,i)=>{if(!c.name.trim())issues.push(`Character ${i+1} has no name.`);});
+  if(!state.scenes.length)issues.push("No scenes yet.");
+  state.scenes.forEach((s,i)=>{if(!s.goal.trim()||!s.turn.trim())issues.push(`Scene ${i+1} needs a goal and a turn.`);});
+  $("validation").innerHTML=issues.length?`<p class="val-warn">Check:</p><ul class="val-list">${issues.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="val-ok">Blueprint looks complete.</p>`;
+  return issues;
+}
+document.addEventListener("input",e=>{
+  const el=e.target;
+  if(el.dataset.path){setPath(state,el.dataset.path,el.value);save();}
+  else if(el.dataset.list){state[el.dataset.list][+el.dataset.i][el.dataset.k]=el.value;save();}
+});
+document.addEventListener("click",e=>{
+  const r=e.target.dataset?.remove;
+  if(r){state[r].splice(+e.target.dataset.i,1);renderCards();save();}
+});
+$("addCharacter").onclick=()=>{state.characters.push({name:"",want:"",need:"",wound:"",state:"",tells:""});renderCards();save();};
+$("addScene").onclick=()=>{state.scenes.push({id:"scene-"+(state.scenes.length+1),goal:"",obstacle:"",turn:"",outcome:"",senses:""});renderCards();save();};
+$("addContinuity").onclick=()=>{state.continuityLog.push({entry:""});renderCards();save();};
+$("exportBtn").onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download=(state.project.title.trim()||"story-engine-blueprint").replace(/[^\w-]+/g,"-").toLowerCase()+".json";
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$("status").textContent="Exported JSON";
+};
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const data=JSON.parse(await f.text());
+    if(data.version!==1||!data.project||!data.voice||!Array.isArray(data.characters)||!Array.isArray(data.scenes))throw new Error("Not a Story Engine Blueprint v1 file.");
+    state=Object.assign(blank(),data);render();save();$("status").textContent="Imported "+f.name;
+  }catch(err){$("status").textContent="Import failed: "+err.message;}
+  e.target.value="";
+};
+$("printBtn").onclick=()=>window.print();
+$("clearBtn").onclick=()=>{if(confirm("Clear the whole blueprint? Export first if you want to keep it.")){state=blank();localStorage.removeItem(KEY);render();save();}};
+$("promptBtn").onclick=()=>{
+  let t=state.prompt.draftPrompt||"Write {{title}} ({{genre}}, {{tone}}). Voice: {{voice}}";
+  t=t.replaceAll("{{title}}",state.project.title).replaceAll("{{genre}}",state.project.genre).replaceAll("{{tone}}",state.project.tone).replaceAll("{{voice}}",state.voice.voice);
+  const chars=state.characters.map(c=>`- ${c.name}: wants ${c.want}; needs ${c.need}; wound ${c.wound}; state ${c.state}; tells ${c.tells}`).join("\n");
+  const scenes=state.scenes.map(s=>`- ${s.id}: goal ${s.goal}; obstacle ${s.obstacle}; turn ${s.turn}; outcome ${s.outcome}; senses ${s.senses}`).join("\n");
+  const cont=state.continuityLog.map(c=>"- "+c.entry).join("\n");
+  $("promptOut").textContent=t+"\n\nCHARACTERS\n"+chars+"\n\nSCENES\n"+scenes+"\n\nCONTINUITY\n"+cont+"\n\nBANNED\n"+state.voice.banned;
+  $("promptPanel").classList.add("open");$("promptPanel").scrollIntoView({behavior:"smooth"});
+};
+$("copyPrompt").onclick=async()=>{try{await navigator.clipboard.writeText($("promptOut").textContent);$("status").textContent="Prompt copied";}catch(e){$("status").textContent="Copy failed";}};
+render();
+</script>
+</body>
+</html>
