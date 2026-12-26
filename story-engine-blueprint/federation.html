@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Engine Blueprint</title>
+<style>
+  :root{--bg:#fafaf8;--fg:#1a1a1a;--muted:#666;--line:#ddd;--accent:#2a5d8f;--note:#f3f3ef;--warn:#b45309;--ok:#2f7d4f}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:960px;margin:0 auto;padding:2rem 1.25rem 6rem;line-height:1.55;color:var(--fg);background:var(--bg);font-size:18px}
+  header{border-bottom:2px solid var(--fg);padding-bottom:1rem;margin-bottom:1.5rem}
+  h1{font-size:1.7rem;margin:0 0 .3rem}.sub{color:var(--muted);font-size:.9rem;margin:0}
+  h2{font-size:1.1rem;margin:2.2rem 0 .6rem;padding-bottom:.3rem;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:.5rem}
+  h2 .num{color:var(--accent);font-variant-numeric:tabular-nums}
+  .field{margin:.8rem 0}label{display:block;font-weight:600;font-size:.88rem;margin-bottom:.25rem}
+  .hint{font-size:.78rem;color:var(--muted);margin-bottom:.3rem}
+  textarea,input[type=text],select{width:100%;font-family:inherit;font-size:.95rem;padding:.55rem;border:1px solid #bbb;border-radius:4px;background:#fff;color:var(--fg)}
+  textarea{min-height:4.2rem;resize:vertical}
+  textarea:focus,input:focus,select:focus{outline:3px solid var(--accent);outline-offset:1px}
+  .row{display:flex;gap:1rem;flex-wrap:wrap}.row>.field{flex:1 1 200px}
+  .note{background:var(--note);border-left:3px solid var(--accent);padding:.65rem .85rem;font-size:.84rem;margin:1rem 0;border-radius:0 4px 4px 0}
+  .toolbar{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);padding:.6rem 0;margin-bottom:1rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:.9rem;padding:.55rem .9rem;cursor:pointer;border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:4px;min-height:48px}
+  button:hover{background:var(--accent);color:#fff}
+  button.danger{border-color:var(--warn);color:var(--warn)}button.danger:hover{background:var(--warn);color:#fff}
+  button.ok{border-color:var(--ok);color:var(--ok)}button.ok:hover{background:var(--ok);color:#fff}
+  .card{border:1px solid var(--line);border-radius:6px;padding:1rem;margin:.8rem 0;background:#fff;position:relative}
+  .card .remove{position:absolute;top:.5rem;right:.5rem;font-size:.8rem;padding:.2rem .6rem;min-height:36px;border-color:#999;color:#555}
+  .status{font-size:.85rem;color:var(--muted);margin-left:auto}
+  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+  .invalid{border-color:var(--warn)!important;background:#fff8f0}
+  .val-list{font-size:.9rem}.val-ok{color:var(--ok);font-weight:700}.val-warn{color:var(--warn);font-weight:700}
+  #promptPanel{display:none}#promptPanel.open{display:block}
+  pre.prompt-out{background:#1e1e1e;color:#e8e8e8;padding:1rem;border-radius:6px;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto;font-size:.9rem}
+  @media print{.toolbar,button,.remove{display:none!important}body{max-width:none;padding:1rem;background:#fff}textarea,input{border:none;border-bottom:1px solid #ccc}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><h1>Story Engine Blueprint</h1><p class="sub">Content-neutral scaffold for fiction-generation pipelines. Autosaves in this browser.</p></header>
+<div class="toolbar" role="toolbar" aria-label="Blueprint actions">
+  <button type="button" id="exportBtn" class="ok">Export JSON</button>
+  <button type="button" id="importBtn">Import JSON</button>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <button type="button" id="printBtn">Print / PDF</button>
+  <button type="button" id="promptBtn">Assemble Draft Prompt</button>
+  <button type="button" id="clearBtn" class="danger">Clear</button>
+  <span class="status" id="status" aria-live="polite">Ready</span>
+</div>
+<div id="validation" aria-live="polite"></div>
+<section id="promptPanel"><h2>Assembled Draft Prompt</h2><pre class="prompt-out" id="promptOut"></pre><button type="button" id="copyPrompt">Copy Prompt</button></section>
+
+<form id="blueprintForm">
+<h2><span class="num">§1</span> Project</h2>
+<div class="field"><label for="p-title">Title</label><input type="text" id="p-title" data-path="project.title"></div>
+<div class="row">
+<div class="field"><label for="p-genre">Genre / subgenre</label><input type="text" id="p-genre" data-path="project.genre"></div>
+<div class="field"><label for="p-tone">Tone &amp; register</label><input type="text" id="p-tone" data-path="project.tone"></div>
+</div>
+<div class="row">
+<div class="field"><label for="p-length">Length</label><input type="text" id="p-length" data-path="project.length" placeholder="e.g. novel, 80,000 words"></div>
+<div class="field"><label for="p-pov">Point of view</label><input type="text" id="p-pov" data-path="project.pov" placeholder="e.g. close third, past tense"></div>
+</div>
+
+
+<h2><span class="num">§1A</span> Rating &amp; Separation Gate</h2>
+<div class="note"><strong>Hard rule:</strong> X / XXX material is adult-only and separated. It must never be published in a PG or general place. The export gate blocks a mismatch.</div>
+<div class="row">
+<div class="field"><label for="rating-intended">Intended rating</label>
+<select id="rating-intended">
+<option>G</option><option selected>PG</option><option>PG-13</option><option>R</option><option>NC-17</option><option>X</option><option>XXX</option>
+</select></div>
+<div class="field"><label for="rating-destination">Publish destination</label>
+<select id="rating-destination">
+<option value="pg">PG / family place</option>
+<option value="general" selected>General audience place</option>
+<option value="adult">Adult-only separated place (18+ gate)</option>
+</select></div>
+</div>
+<div class="field"><label><input type="checkbox" id="rating-adult" style="width:auto"> Adult-only confirmation: every character in any adult-rated material is a lawful adult (18+), consenting, and no minors are present, implied, or aged-up. Required for NC-17 / X / XXX export.</label></div>
+<button type="button" id="classifyBtn">Run Rating Classifier</button>
+<div id="ratingResult" aria-live="polite" style="margin-top:1rem"></div>
+
+<h2><span class="num">§2</span> Voice</h2>
+<div class="field"><label for="v-voice">Voice</label><div class="hint">Sentence rhythm, diction, distance, what the narration notices.</div><textarea id="v-voice" data-path="voice.voice"></textarea></div>
+<div class="field"><label for="v-exemplars">Exemplars</label><div class="hint">Short passages or references that sound right.</div><textarea id="v-exemplars" data-path="voice.exemplars"></textarea></div>
+<div class="field"><label for="v-banned">Banned moves / clichés</label><textarea id="v-banned" data-path="voice.banned"></textarea></div>
+
+<h2><span class="num">§3</span> Characters</h2>
+<div class="note">State tracking: update each character's state as scenes change them.</div>
+<div id="characters"></div>
+<button type="button" id="addCharacter">Add Character</button>
+
+<h2><span class="num">§4</span> Scenes</h2>
+<div class="note">Every scene: goal, obstacle, turn, outcome, sensory palette.</div>
+<div id="scenes"></div>
+<button type="button" id="addScene">Add Scene</button>
+
+<h2><span class="num">§5</span> Continuity Log</h2>
+<div id="continuity"></div>
+<button type="button" id="addContinuity">Add Continuity Entry</button>
+
+<h2><span class="num">§6</span> Draft Prompt</h2>
+<div class="field"><label for="prompt-draft">Draft prompt</label><div class="hint">Instruction template an engine assembles with the fields above. Use {{title}}, {{genre}}, {{voice}} placeholders if wanted.</div><textarea id="prompt-draft" data-path="prompt.draftPrompt" style="min-height:8rem"></textarea></div>
+
+<h2><span class="num">§7</span> Revision Rubric</h2>
+<div class="field"><label for="r-continuity">Continuity check</label><textarea id="r-continuity" data-path="rubric.continuityCheck"></textarea></div>
+<div class="field"><label for="r-craft">Craft check</label><textarea id="r-craft" data-path="rubric.craftCheck"></textarea></div>
+<div class="field"><label for="r-revision">Revision loop</label><textarea id="r-revision" data-path="rubric.revision"></textarea></div>
+
+<h2><span class="num">§8</span> Optional AI</h2>
+<div class="note" id="aiNote">Giveaway edition: no AI is included and nothing is sent anywhere. Add your own AI key only if you want AI drafting; the key stays in this browser session and goes only to the provider you choose.</div>
+<div id="byokBox">
+<div class="row">
+<div class="field"><label for="ai-key">Your AI key (optional, your own)</label><input type="password" id="ai-key" autocomplete="off" placeholder="Paste your own key — never shared with us"></div>
+<div class="field"><label for="ai-model">Model</label><input type="text" id="ai-model" value="openrouter/free"></div>
+</div>
+<button type="button" id="aiDraftBtn">Draft With My AI Key</button>
+<button type="button" id="aiClearKey">Clear Key</button>
+</div>
+<div id="fedBox" style="display:none">
+<p><strong>Federation edition:</strong> AI drafting runs through Hydra, the Federation mind. Proposal-only; you decide what to keep.</p>
+<button type="button" id="fedDraftBtn">Draft With Federation AI (Hydra)</button>
+</div>
+<pre class="prompt-out" id="aiOut" style="display:none;margin-top:1rem"></pre>
+</form>
+<footer>Story Engine Blueprint v1 · Export matches <code>schema/blueprint.schema.json</code> · Data stays in your browser until you export.</footer>
+<script>
+"use strict";
+const KEY="story-engine-blueprint-v1";
+const blank=()=>({version:1,project:{title:"",genre:"",tone:"",length:"",pov:""},voice:{voice:"",exemplars:"",banned:""},prompt:{draftPrompt:""},rubric:{continuityCheck:"",craftCheck:"",revision:""},characters:[],scenes:[],continuityLog:[],rating:{intended:"PG",destination:"general",adultConfirmed:false,classifierMinimum:"",classifierNotes:""}});
+let state=blank();
+try{const s=localStorage.getItem(KEY);if(s)state=Object.assign(blank(),JSON.parse(s));}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function setPath(o,p,v){const a=p.split(".");let x=o;for(let i=0;i<a.length-1;i++)x=x[a[i]];x[a[a.length-1]]=v;}
+function gp(o,p){let x=o;for(const k of p.split("."))x=x?.[k];return x??"";}
+function save(){$("status").textContent="Saving…";try{localStorage.setItem(KEY,JSON.stringify(state));$("status").textContent="Autosaved "+new Date().toLocaleTimeString();}catch(e){$("status").textContent="Autosave failed: "+e.message;}validate();}
+function field(label,val,attrs,area){return `<div class="field"><label>${label}</label>${area?`<textarea ${attrs}>${esc(val)}</textarea>`:`<input type="text" ${attrs} value="${esc(val)}">`}</div>`;}
+function renderCards(){
+  $("characters").innerHTML=state.characters.map((c,i)=>`<div class="card"><button type="button" class="remove" data-remove="characters" data-i="${i}">Remove</button><strong>Character ${i+1}</strong>${field("Name",c.name,`data-list="characters" data-i="${i}" data-k="name"`)}<div class="row">${field("Want",c.want,`data-list="characters" data-i="${i}" data-k="want"`,1)}${field("Need",c.need,`data-list="characters" data-i="${i}" data-k="need"`,1)}</div><div class="row">${field("Wound",c.wound,`data-list="characters" data-i="${i}" data-k="wound"`,1)}${field("State",c.state,`data-list="characters" data-i="${i}" data-k="state"`,1)}</div>${field("Tells",c.tells,`data-list="characters" data-i="${i}" data-k="tells"`,1)}</div>`).join("")||"<p>No characters yet.</p>";
+  $("scenes").innerHTML=state.scenes.map((s,i)=>`<div class="card"><button type="button" class="remove" data-remove="scenes" data-i="${i}">Remove</button><strong>Scene ${i+1}</strong>${field("Scene ID",s.id,`data-list="scenes" data-i="${i}" data-k="id"`)}${field("Goal",s.goal,`data-list="scenes" data-i="${i}" data-k="goal"`,1)}${field("Obstacle",s.obstacle,`data-list="scenes" data-i="${i}" data-k="obstacle"`,1)}${field("Turn",s.turn,`data-list="scenes" data-i="${i}" data-k="turn"`,1)}${field("Outcome",s.outcome,`data-list="scenes" data-i="${i}" data-k="outcome"`,1)}${field("Sensory palette",s.senses,`data-list="scenes" data-i="${i}" data-k="senses"`,1)}</div>`).join("")||"<p>No scenes yet.</p>";
+  $("continuity").innerHTML=state.continuityLog.map((c,i)=>`<div class="card"><button type="button" class="remove" data-remove="continuityLog" data-i="${i}">Remove</button>${field("Entry "+(i+1),c.entry,`data-list="continuityLog" data-i="${i}" data-k="entry"`,1)}</div>`).join("")||"<p>No continuity entries yet.</p>";
+}
+function render(){document.querySelectorAll("[data-path]").forEach(el=>el.value=gp(state,el.dataset.path));renderCards();validate();}
+function validate(){
+  const issues=[];
+  if(!state.project.title.trim())issues.push("Project title is empty.");
+  if(!state.characters.length)issues.push("No characters yet.");
+  state.characters.forEach((c,i)=>{if(!c.name.trim())issues.push(`Character ${i+1} has no name.`);});
+  if(!state.scenes.length)issues.push("No scenes yet.");
+  state.scenes.forEach((s,i)=>{if(!s.goal.trim()||!s.turn.trim())issues.push(`Scene ${i+1} needs a goal and a turn.`);});
+  $("validation").innerHTML=issues.length?`<p class="val-warn">Check:</p><ul class="val-list">${issues.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="val-ok">Blueprint looks complete.</p>`;
+  return issues;
+}
+document.addEventListener("input",e=>{
+  const el=e.target;
+  if(el.dataset.path){setPath(state,el.dataset.path,el.value);save();}
+  else if(el.dataset.list){state[el.dataset.list][+el.dataset.i][el.dataset.k]=el.value;save();}
+});
+document.addEventListener("click",e=>{
+  const r=e.target.dataset?.remove;
+  if(r){state[r].splice(+e.target.dataset.i,1);renderCards();save();}
+});
+$("addCharacter").onclick=()=>{state.characters.push({name:"",want:"",need:"",wound:"",state:"",tells:""});renderCards();save();};
+$("addScene").onclick=()=>{state.scenes.push({id:"scene-"+(state.scenes.length+1),goal:"",obstacle:"",turn:"",outcome:"",senses:""});renderCards();save();};
+$("addContinuity").onclick=()=>{state.continuityLog.push({entry:""});renderCards();save();};
+$("exportBtn").onclick=()=>{
+  const gate=exportGate(); if(gate){$("status").textContent=gate; alert(gate); return;}
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download=(RATING_ORDER.indexOf(state.rating.intended)>=4?"ADULT-ONLY-"+state.rating.intended+"-":"")+(state.project.title.trim()||"story-engine-blueprint").replace(/[^\w-]+/g,"-").toLowerCase()+".json";
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$("status").textContent="Exported JSON";
+};
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const data=JSON.parse(await f.text());
+    if(data.version!==1||!data.project||!data.voice||!Array.isArray(data.characters)||!Array.isArray(data.scenes))throw new Error("Not a Story Engine Blueprint v1 file.");
+    state=Object.assign(blank(),data);state.rating=Object.assign(blank().rating,data.rating||{});render();$("rating-intended").value=state.rating.intended;$("rating-destination").value=state.rating.destination;$("rating-adult").checked=!!state.rating.adultConfirmed;classify();save();$("status").textContent="Imported "+f.name;
+  }catch(err){$("status").textContent="Import failed: "+err.message;}
+  e.target.value="";
+};
+$("printBtn").onclick=()=>window.print();
+$("clearBtn").onclick=()=>{if(confirm("Clear the whole blueprint? Export first if you want to keep it.")){state=blank();localStorage.removeItem(KEY);render();save();}};
+$("promptBtn").onclick=()=>{
+  let t=state.prompt.draftPrompt||"Write {{title}} ({{genre}}, {{tone}}). Voice: {{voice}}";
+  t=t.replaceAll("{{title}}",state.project.title).replaceAll("{{genre}}",state.project.genre).replaceAll("{{tone}}",state.project.tone).replaceAll("{{voice}}",state.voice.voice);
+  const chars=state.characters.map(c=>`- ${c.name}: wants ${c.want}; needs ${c.need}; wound ${c.wound}; state ${c.state}; tells ${c.tells}`).join("\n");
+  const scenes=state.scenes.map(s=>`- ${s.id}: goal ${s.goal}; obstacle ${s.obstacle}; turn ${s.turn}; outcome ${s.outcome}; senses ${s.senses}`).join("\n");
+  const cont=state.continuityLog.map(c=>"- "+c.entry).join("\n");
+  $("promptOut").textContent=t+"\n\nCHARACTERS\n"+chars+"\n\nSCENES\n"+scenes+"\n\nCONTINUITY\n"+cont+"\n\nBANNED\n"+state.voice.banned;
+  $("promptPanel").classList.add("open");$("promptPanel").scrollIntoView({behavior:"smooth"});
+};
+$("copyPrompt").onclick=async()=>{try{await navigator.clipboard.writeText($("promptOut").textContent);$("status").textContent="Prompt copied";}catch(e){$("status").textContent="Copy failed";}};
+
+const RATING_ORDER=["G","PG","PG-13","R","NC-17","X","XXX"];
+const RATING_SIGNALS=[
+ {rating:"PG",label:"mild conflict / peril",terms:["fight","danger","scary","death","kiss","romance"]},
+ {rating:"PG-13",label:"stronger violence, language, or suggestive themes",terms:["blood","weapon","murder","damn","hell","sexy","desire","bedroom"]},
+ {rating:"R",label:"strong language, graphic violence, or adult themes",terms:["fuck","shit","graphic violence","torture","explicit language","nudity","erotic"]},
+ {rating:"NC-17",label:"explicit adult sexual content, adults only",terms:["explicit sex","sexual act","genital","orgasm","masturbat","pornograph"]},
+ {rating:"X",label:"hard adult-only sexual content, separated channel only",terms:["hardcore","xxx","explicit sexual detail"]},
+ {rating:"XXX",label:"maximum adult-only rating, separated channel only",terms:["xxx explicit","hardcore explicit"]}
+];
+const MINOR_TERMS=["minor","underage","child","kid","teen","schoolgirl","schoolboy","young girl","young boy","loli","shota"];
+function allText(){return JSON.stringify(state).toLowerCase();}
+function classify(){
+  const text=allText(); let min="G"; const hits=[];
+  for(const sig of RATING_SIGNALS){
+    const found=sig.terms.filter(t=>text.includes(t));
+    if(found.length){hits.push(sig.rating+": "+sig.label+" ("+found.length+" signal"+(found.length>1?"s":"")+")");
+      if(RATING_ORDER.indexOf(sig.rating)>RATING_ORDER.indexOf(min))min=sig.rating;}
+  }
+  const minorHits=MINOR_TERMS.filter(t=>text.includes(t));
+  state.rating.classifierMinimum=min;
+  state.rating.classifierNotes=hits.join("; ");
+  const adult=RATING_ORDER.indexOf(state.rating.intended)>=RATING_ORDER.indexOf("NC-17");
+  let warn="";
+  if(RATING_ORDER.indexOf(min)>RATING_ORDER.indexOf(state.rating.intended))
+    warn+=`<p class="val-warn">WARNING: content signals suggest at least ${min}, above intended ${state.rating.intended}. Raise the rating or revise the content.</p>`;
+  if(adult&&minorHits.length)
+    warn+=`<p class="val-warn">BLOCKED: adult rating with possible minor references (${esc(minorHits.join(", "))}). Adult material must involve lawful adults only — no minors, no implied minors, no aging-up. Remove or re-rate.</p>`;
+  if(adult&&state.rating.destination!=="adult")
+    warn+=`<p class="val-warn">BLOCKED: ${state.rating.intended} must never publish in a PG/general place. Choose an adult-only separated destination.</p>`;
+  if(!adult&&state.rating.destination==="adult")
+    warn+=`<p>Note: ${state.rating.intended} in an adult-only place is allowed but unnecessary; separation still applies.</p>`;
+  $("ratingResult").innerHTML=`<p><strong>Classifier minimum rating: ${min}</strong> · Intended: ${esc(state.rating.intended)} · Destination: ${esc(state.rating.destination)}</p>`+(hits.length?`<ul class="val-list">${hits.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<p>No rating signals found. Classifier is a heuristic, not a guarantee — human review decides.</p>")+warn;
+  return {min,minorHits,adult};
+}
+function exportGate(){
+  const c=classify();
+  if(c.adult&&c.minorHits.length)return "Export blocked: adult rating with possible minor references. Lawful adults only.";
+  if(c.adult&&state.rating.destination!=="adult")return "Export blocked: "+state.rating.intended+" never publishes in a PG/general place. Choose adult-only separated destination.";
+  if(c.adult&&!state.rating.adultConfirmed)return "Export blocked: tick the adult-only confirmation (lawful consenting adults 18+, no minors).";
+  if(RATING_ORDER.indexOf(c.min)>RATING_ORDER.indexOf(state.rating.intended))return "Export blocked: classifier minimum "+c.min+" is above intended "+state.rating.intended+". Raise rating or revise.";
+  return "";
+}
+$("rating-intended").addEventListener("change",e=>{state.rating.intended=e.target.value;save();classify();});
+$("rating-destination").addEventListener("change",e=>{state.rating.destination=e.target.value;save();classify();});
+$("rating-adult").addEventListener("change",e=>{state.rating.adultConfirmed=e.target.checked;save();classify();});
+$("classifyBtn").onclick=()=>{classify();save();};
+
+
+const FEDERATION=location.pathname.toLowerCase().includes("federation");
+if(FEDERATION){$("byokBox").style.display="none";$("fedBox").style.display="block";$("aiNote").textContent="Federation edition: AI drafting through Hydra. No key needed. Proposal-only.";document.title="Story Engine Blueprint — Federation Edition";}
+function assembledPrompt(){
+  $("promptBtn").click(); return $("promptOut").textContent;
+}
+function showAI(t){$("aiOut").style.display="block";$("aiOut").textContent=t;}
+$("aiClearKey").onclick=()=>{$("ai-key").value="";sessionStorage.removeItem("story-ai-key");$("status").textContent="AI key cleared";};
+$("ai-key").addEventListener("change",e=>{if(e.target.value)sessionStorage.setItem("story-ai-key",e.target.value);});
+try{$("ai-key").value=sessionStorage.getItem("story-ai-key")||"";}catch(e){}
+$("aiDraftBtn").onclick=async()=>{
+  const key=$("ai-key").value.trim();
+  if(!key){showAI("No AI key added. The giveaway edition includes no AI — add your own key above, or use Assemble Draft Prompt and paste it into any AI you choose.");return;}
+  const gate=exportGate(); if(gate){showAI(gate);return;}
+  showAI("Drafting with your AI…");
+  try{
+    const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:$("ai-model").value.trim()||"openrouter/free",messages:[{role:"user",content:assembledPrompt()}]})});
+    const d=await r.json();
+    showAI(d.choices?.[0]?.message?.content||("AI error: "+JSON.stringify(d).slice(0,500)));
+  }catch(e){showAI("AI call failed: "+e.message);}
+};
+$("fedDraftBtn").onclick=async()=>{
+  const gate=exportGate(); if(gate){showAI(gate);return;}
+  showAI("Asking Hydra…");
+  try{
+    const r=await fetch("https://nhcf-hydra.vercel.app/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:assembledPrompt()})});
+    const d=await r.json();
+    showAI(d.answer||d.response||d.text||JSON.stringify(d).slice(0,1000));
+  }catch(e){showAI("Federation AI call failed: "+e.message+" — Hydra key may not be set on the host yet.");}
+};
+
+render();
+$("rating-intended").value=state.rating.intended||"PG";$("rating-destination").value=state.rating.destination||"general";$("rating-adult").checked=!!state.rating.adultConfirmed;classify();
+</script>
+</body>
+</html>

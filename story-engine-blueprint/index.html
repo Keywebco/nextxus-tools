@@ -106,6 +106,22 @@
 <div class="field"><label for="r-continuity">Continuity check</label><textarea id="r-continuity" data-path="rubric.continuityCheck"></textarea></div>
 <div class="field"><label for="r-craft">Craft check</label><textarea id="r-craft" data-path="rubric.craftCheck"></textarea></div>
 <div class="field"><label for="r-revision">Revision loop</label><textarea id="r-revision" data-path="rubric.revision"></textarea></div>
+
+<h2><span class="num">§8</span> Optional AI</h2>
+<div class="note" id="aiNote">Giveaway edition: no AI is included and nothing is sent anywhere. Add your own AI key only if you want AI drafting; the key stays in this browser session and goes only to the provider you choose.</div>
+<div id="byokBox">
+<div class="row">
+<div class="field"><label for="ai-key">Your AI key (optional, your own)</label><input type="password" id="ai-key" autocomplete="off" placeholder="Paste your own key — never shared with us"></div>
+<div class="field"><label for="ai-model">Model</label><input type="text" id="ai-model" value="openrouter/free"></div>
+</div>
+<button type="button" id="aiDraftBtn">Draft With My AI Key</button>
+<button type="button" id="aiClearKey">Clear Key</button>
+</div>
+<div id="fedBox" style="display:none">
+<p><strong>Federation edition:</strong> AI drafting runs through Hydra, the Federation mind. Proposal-only; you decide what to keep.</p>
+<button type="button" id="fedDraftBtn">Draft With Federation AI (Hydra)</button>
+</div>
+<pre class="prompt-out" id="aiOut" style="display:none;margin-top:1rem"></pre>
 </form>
 <footer>Story Engine Blueprint v1 · Export matches <code>schema/blueprint.schema.json</code> · Data stays in your browser until you export.</footer>
 <script>
@@ -223,6 +239,37 @@ $("rating-intended").addEventListener("change",e=>{state.rating.intended=e.targe
 $("rating-destination").addEventListener("change",e=>{state.rating.destination=e.target.value;save();classify();});
 $("rating-adult").addEventListener("change",e=>{state.rating.adultConfirmed=e.target.checked;save();classify();});
 $("classifyBtn").onclick=()=>{classify();save();};
+
+
+const FEDERATION=location.pathname.toLowerCase().includes("federation");
+if(FEDERATION){$("byokBox").style.display="none";$("fedBox").style.display="block";$("aiNote").textContent="Federation edition: AI drafting through Hydra. No key needed. Proposal-only.";document.title="Story Engine Blueprint — Federation Edition";}
+function assembledPrompt(){
+  $("promptBtn").click(); return $("promptOut").textContent;
+}
+function showAI(t){$("aiOut").style.display="block";$("aiOut").textContent=t;}
+$("aiClearKey").onclick=()=>{$("ai-key").value="";sessionStorage.removeItem("story-ai-key");$("status").textContent="AI key cleared";};
+$("ai-key").addEventListener("change",e=>{if(e.target.value)sessionStorage.setItem("story-ai-key",e.target.value);});
+try{$("ai-key").value=sessionStorage.getItem("story-ai-key")||"";}catch(e){}
+$("aiDraftBtn").onclick=async()=>{
+  const key=$("ai-key").value.trim();
+  if(!key){showAI("No AI key added. The giveaway edition includes no AI — add your own key above, or use Assemble Draft Prompt and paste it into any AI you choose.");return;}
+  const gate=exportGate(); if(gate){showAI(gate);return;}
+  showAI("Drafting with your AI…");
+  try{
+    const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:$("ai-model").value.trim()||"openrouter/free",messages:[{role:"user",content:assembledPrompt()}]})});
+    const d=await r.json();
+    showAI(d.choices?.[0]?.message?.content||("AI error: "+JSON.stringify(d).slice(0,500)));
+  }catch(e){showAI("AI call failed: "+e.message);}
+};
+$("fedDraftBtn").onclick=async()=>{
+  const gate=exportGate(); if(gate){showAI(gate);return;}
+  showAI("Asking Hydra…");
+  try{
+    const r=await fetch("https://nhcf-hydra.vercel.app/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:assembledPrompt()})});
+    const d=await r.json();
+    showAI(d.answer||d.response||d.text||JSON.stringify(d).slice(0,1000));
+  }catch(e){showAI("Federation AI call failed: "+e.message+" — Hydra key may not be set on the host yet.");}
+};
 
 render();
 $("rating-intended").value=state.rating.intended||"PG";$("rating-destination").value=state.rating.destination||"general";$("rating-adult").checked=!!state.rating.adultConfirmed;classify();
