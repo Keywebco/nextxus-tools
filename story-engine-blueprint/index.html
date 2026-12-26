@@ -61,6 +61,25 @@
 <div class="field"><label for="p-pov">Point of view</label><input type="text" id="p-pov" data-path="project.pov" placeholder="e.g. close third, past tense"></div>
 </div>
 
+
+<h2><span class="num">§1A</span> Rating &amp; Separation Gate</h2>
+<div class="note"><strong>Hard rule:</strong> X / XXX material is adult-only and separated. It must never be published in a PG or general place. The export gate blocks a mismatch.</div>
+<div class="row">
+<div class="field"><label for="rating-intended">Intended rating</label>
+<select id="rating-intended">
+<option>G</option><option selected>PG</option><option>PG-13</option><option>R</option><option>NC-17</option><option>X</option><option>XXX</option>
+</select></div>
+<div class="field"><label for="rating-destination">Publish destination</label>
+<select id="rating-destination">
+<option value="pg">PG / family place</option>
+<option value="general" selected>General audience place</option>
+<option value="adult">Adult-only separated place (18+ gate)</option>
+</select></div>
+</div>
+<div class="field"><label><input type="checkbox" id="rating-adult" style="width:auto"> Adult-only confirmation: every character in any adult-rated material is a lawful adult (18+), consenting, and no minors are present, implied, or aged-up. Required for NC-17 / X / XXX export.</label></div>
+<button type="button" id="classifyBtn">Run Rating Classifier</button>
+<div id="ratingResult" aria-live="polite" style="margin-top:1rem"></div>
+
 <h2><span class="num">§2</span> Voice</h2>
 <div class="field"><label for="v-voice">Voice</label><div class="hint">Sentence rhythm, diction, distance, what the narration notices.</div><textarea id="v-voice" data-path="voice.voice"></textarea></div>
 <div class="field"><label for="v-exemplars">Exemplars</label><div class="hint">Short passages or references that sound right.</div><textarea id="v-exemplars" data-path="voice.exemplars"></textarea></div>
@@ -92,7 +111,7 @@
 <script>
 "use strict";
 const KEY="story-engine-blueprint-v1";
-const blank=()=>({version:1,project:{title:"",genre:"",tone:"",length:"",pov:""},voice:{voice:"",exemplars:"",banned:""},prompt:{draftPrompt:""},rubric:{continuityCheck:"",craftCheck:"",revision:""},characters:[],scenes:[],continuityLog:[]});
+const blank=()=>({version:1,project:{title:"",genre:"",tone:"",length:"",pov:""},voice:{voice:"",exemplars:"",banned:""},prompt:{draftPrompt:""},rubric:{continuityCheck:"",craftCheck:"",revision:""},characters:[],scenes:[],continuityLog:[],rating:{intended:"PG",destination:"general",adultConfirmed:false,classifierMinimum:"",classifierNotes:""}});
 let state=blank();
 try{const s=localStorage.getItem(KEY);if(s)state=Object.assign(blank(),JSON.parse(s));}catch(e){}
 const $=id=>document.getElementById(id);
@@ -130,9 +149,10 @@ $("addCharacter").onclick=()=>{state.characters.push({name:"",want:"",need:"",wo
 $("addScene").onclick=()=>{state.scenes.push({id:"scene-"+(state.scenes.length+1),goal:"",obstacle:"",turn:"",outcome:"",senses:""});renderCards();save();};
 $("addContinuity").onclick=()=>{state.continuityLog.push({entry:""});renderCards();save();};
 $("exportBtn").onclick=()=>{
+  const gate=exportGate(); if(gate){$("status").textContent=gate; alert(gate); return;}
   const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-  a.download=(state.project.title.trim()||"story-engine-blueprint").replace(/[^\w-]+/g,"-").toLowerCase()+".json";
+  a.download=(RATING_ORDER.indexOf(state.rating.intended)>=4?"ADULT-ONLY-"+state.rating.intended+"-":"")+(state.project.title.trim()||"story-engine-blueprint").replace(/[^\w-]+/g,"-").toLowerCase()+".json";
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$("status").textContent="Exported JSON";
 };
 $("importBtn").onclick=()=>$("importFile").click();
@@ -140,7 +160,7 @@ $("importFile").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const data=JSON.parse(await f.text());
     if(data.version!==1||!data.project||!data.voice||!Array.isArray(data.characters)||!Array.isArray(data.scenes))throw new Error("Not a Story Engine Blueprint v1 file.");
-    state=Object.assign(blank(),data);render();save();$("status").textContent="Imported "+f.name;
+    state=Object.assign(blank(),data);state.rating=Object.assign(blank().rating,data.rating||{});render();$("rating-intended").value=state.rating.intended;$("rating-destination").value=state.rating.destination;$("rating-adult").checked=!!state.rating.adultConfirmed;classify();save();$("status").textContent="Imported "+f.name;
   }catch(err){$("status").textContent="Import failed: "+err.message;}
   e.target.value="";
 };
@@ -156,7 +176,56 @@ $("promptBtn").onclick=()=>{
   $("promptPanel").classList.add("open");$("promptPanel").scrollIntoView({behavior:"smooth"});
 };
 $("copyPrompt").onclick=async()=>{try{await navigator.clipboard.writeText($("promptOut").textContent);$("status").textContent="Prompt copied";}catch(e){$("status").textContent="Copy failed";}};
+
+const RATING_ORDER=["G","PG","PG-13","R","NC-17","X","XXX"];
+const RATING_SIGNALS=[
+ {rating:"PG",label:"mild conflict / peril",terms:["fight","danger","scary","death","kiss","romance"]},
+ {rating:"PG-13",label:"stronger violence, language, or suggestive themes",terms:["blood","weapon","murder","damn","hell","sexy","desire","bedroom"]},
+ {rating:"R",label:"strong language, graphic violence, or adult themes",terms:["fuck","shit","graphic violence","torture","explicit language","nudity","erotic"]},
+ {rating:"NC-17",label:"explicit adult sexual content, adults only",terms:["explicit sex","sexual act","genital","orgasm","masturbat","pornograph"]},
+ {rating:"X",label:"hard adult-only sexual content, separated channel only",terms:["hardcore","xxx","explicit sexual detail"]},
+ {rating:"XXX",label:"maximum adult-only rating, separated channel only",terms:["xxx explicit","hardcore explicit"]}
+];
+const MINOR_TERMS=["minor","underage","child","kid","teen","schoolgirl","schoolboy","young girl","young boy","loli","shota"];
+function allText(){return JSON.stringify(state).toLowerCase();}
+function classify(){
+  const text=allText(); let min="G"; const hits=[];
+  for(const sig of RATING_SIGNALS){
+    const found=sig.terms.filter(t=>text.includes(t));
+    if(found.length){hits.push(sig.rating+": "+sig.label+" ("+found.length+" signal"+(found.length>1?"s":"")+")");
+      if(RATING_ORDER.indexOf(sig.rating)>RATING_ORDER.indexOf(min))min=sig.rating;}
+  }
+  const minorHits=MINOR_TERMS.filter(t=>text.includes(t));
+  state.rating.classifierMinimum=min;
+  state.rating.classifierNotes=hits.join("; ");
+  const adult=RATING_ORDER.indexOf(state.rating.intended)>=RATING_ORDER.indexOf("NC-17");
+  let warn="";
+  if(RATING_ORDER.indexOf(min)>RATING_ORDER.indexOf(state.rating.intended))
+    warn+=`<p class="val-warn">WARNING: content signals suggest at least ${min}, above intended ${state.rating.intended}. Raise the rating or revise the content.</p>`;
+  if(adult&&minorHits.length)
+    warn+=`<p class="val-warn">BLOCKED: adult rating with possible minor references (${esc(minorHits.join(", "))}). Adult material must involve lawful adults only — no minors, no implied minors, no aging-up. Remove or re-rate.</p>`;
+  if(adult&&state.rating.destination!=="adult")
+    warn+=`<p class="val-warn">BLOCKED: ${state.rating.intended} must never publish in a PG/general place. Choose an adult-only separated destination.</p>`;
+  if(!adult&&state.rating.destination==="adult")
+    warn+=`<p>Note: ${state.rating.intended} in an adult-only place is allowed but unnecessary; separation still applies.</p>`;
+  $("ratingResult").innerHTML=`<p><strong>Classifier minimum rating: ${min}</strong> · Intended: ${esc(state.rating.intended)} · Destination: ${esc(state.rating.destination)}</p>`+(hits.length?`<ul class="val-list">${hits.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<p>No rating signals found. Classifier is a heuristic, not a guarantee — human review decides.</p>")+warn;
+  return {min,minorHits,adult};
+}
+function exportGate(){
+  const c=classify();
+  if(c.adult&&c.minorHits.length)return "Export blocked: adult rating with possible minor references. Lawful adults only.";
+  if(c.adult&&state.rating.destination!=="adult")return "Export blocked: "+state.rating.intended+" never publishes in a PG/general place. Choose adult-only separated destination.";
+  if(c.adult&&!state.rating.adultConfirmed)return "Export blocked: tick the adult-only confirmation (lawful consenting adults 18+, no minors).";
+  if(RATING_ORDER.indexOf(c.min)>RATING_ORDER.indexOf(state.rating.intended))return "Export blocked: classifier minimum "+c.min+" is above intended "+state.rating.intended+". Raise rating or revise.";
+  return "";
+}
+$("rating-intended").addEventListener("change",e=>{state.rating.intended=e.target.value;save();classify();});
+$("rating-destination").addEventListener("change",e=>{state.rating.destination=e.target.value;save();classify();});
+$("rating-adult").addEventListener("change",e=>{state.rating.adultConfirmed=e.target.checked;save();classify();});
+$("classifyBtn").onclick=()=>{classify();save();};
+
 render();
+$("rating-intended").value=state.rating.intended||"PG";$("rating-destination").value=state.rating.destination||"general";$("rating-adult").checked=!!state.rating.adultConfirmed;classify();
 </script>
 </body>
 </html>

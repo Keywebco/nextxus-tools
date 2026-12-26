@@ -1,137 +1,171 @@
 {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-        "characters": {
-            "items": {
-                "properties": {
-                    "name": {
-                        "type": "string"
-                    },
-                    "need": {
-                        "type": "string"
-                    },
-                    "state": {
-                        "type": "string"
-                    },
-                    "tells": {
-                        "type": "string"
-                    },
-                    "want": {
-                        "type": "string"
-                    },
-                    "wound": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "type": "array"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "characters": {
+      "items": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "need": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "tells": {
+            "type": "string"
+          },
+          "want": {
+            "type": "string"
+          },
+          "wound": {
+            "type": "string"
+          }
         },
-        "continuityLog": {
-            "items": {
-                "properties": {
-                    "entry": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "type": "array"
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "continuityLog": {
+      "items": {
+        "properties": {
+          "entry": {
+            "type": "string"
+          }
         },
-        "project": {
-            "properties": {
-                "genre": {
-                    "type": "string"
-                },
-                "length": {
-                    "type": "string"
-                },
-                "pov": {
-                    "type": "string"
-                },
-                "title": {
-                    "type": "string"
-                },
-                "tone": {
-                    "type": "string"
-                }
-            },
-            "type": "object"
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "project": {
+      "properties": {
+        "genre": {
+          "type": "string"
         },
-        "prompt": {
-            "properties": {
-                "draftPrompt": {
-                    "type": "string"
-                }
-            },
-            "type": "object"
+        "length": {
+          "type": "string"
         },
-        "rubric": {
-            "properties": {
-                "continuityCheck": {
-                    "type": "string"
-                },
-                "craftCheck": {
-                    "type": "string"
-                },
-                "revision": {
-                    "type": "string"
-                }
-            },
-            "type": "object"
+        "pov": {
+          "type": "string"
         },
-        "scenes": {
-            "items": {
-                "properties": {
-                    "goal": {
-                        "type": "string"
-                    },
-                    "id": {
-                        "type": "string"
-                    },
-                    "obstacle": {
-                        "type": "string"
-                    },
-                    "outcome": {
-                        "type": "string"
-                    },
-                    "senses": {
-                        "type": "string"
-                    },
-                    "turn": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "type": "array"
+        "title": {
+          "type": "string"
         },
-        "version": {
-            "const": 1,
-            "type": "integer"
+        "tone": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "prompt": {
+      "properties": {
+        "draftPrompt": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "rubric": {
+      "properties": {
+        "continuityCheck": {
+          "type": "string"
+        },
+        "craftCheck": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "scenes": {
+      "items": {
+        "properties": {
+          "goal": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "obstacle": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "senses": {
+            "type": "string"
+          },
+          "turn": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "voice": {
+      "properties": {
+        "banned": {
+          "type": "string"
+        },
+        "exemplars": {
+          "type": "string"
         },
         "voice": {
-            "properties": {
-                "banned": {
-                    "type": "string"
-                },
-                "exemplars": {
-                    "type": "string"
-                },
-                "voice": {
-                    "type": "string"
-                }
-            },
-            "type": "object"
+          "type": "string"
         }
+      },
+      "type": "object"
     },
-    "required": [
-        "version",
-        "project",
-        "voice",
-        "characters",
-        "scenes"
-    ],
-    "title": "Story Engine Blueprint",
-    "type": "object"
+    "rating": {
+      "type": "object",
+      "properties": {
+        "intended": {
+          "type": "string",
+          "enum": [
+            "G",
+            "PG",
+            "PG-13",
+            "R",
+            "NC-17",
+            "X",
+            "XXX"
+          ]
+        },
+        "destination": {
+          "type": "string",
+          "enum": [
+            "pg",
+            "general",
+            "adult"
+          ]
+        },
+        "adultConfirmed": {
+          "type": "boolean"
+        },
+        "classifierMinimum": {
+          "type": "string"
+        },
+        "classifierNotes": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "required": [
+    "version",
+    "project",
+    "voice",
+    "characters",
+    "scenes"
+  ],
+  "title": "Story Engine Blueprint",
+  "type": "object"
 }

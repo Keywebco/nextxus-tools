@@ -23,3 +23,9 @@ Quality comes from §§3–7 — state tracking, scene turns, continuity log, re
 
 ## Feeding an engine
 The exported JSON is the contract. A pipeline can read `project`, `voice`, `characters`, `scenes`, and `continuityLog` directly; assemble the draft prompt from `prompt.draftPrompt`; and run drafts through `rubric` for the revision pass.
+
+## Rating engine & separation
+- Intended rating runs G → PG → PG-13 → R → NC-17 → X → XXX, with a heuristic classifier that scans the blueprint and reports a minimum rating with its signals. The classifier advises; human review decides.
+- **Hard separation:** X / XXX (and NC-17) material is adult-only, in an adult-only separated place with an 18+ gate. It must never be published in a PG or general place. The export gate blocks a rating/destination mismatch.
+- **Adult boundaries:** adult-rated material involves lawful, consenting adults (18+) only. No minors, no implied minors, no aging-up. The gate blocks adult export when minor references are detected, and requires the adult-only confirmation before NC-17 / X / XXX export.
+- Adult exports are filename-labelled `ADULT-ONLY-<rating>-…` so they cannot be mistaken for general-audience files.
