@@ -246,6 +246,16 @@ if(FEDERATION){$("byokBox").style.display="none";$("fedBox").style.display="bloc
 function assembledPrompt(){
   $("promptBtn").click(); return $("promptOut").textContent;
 }
+// Readable draft text from a Hydra reply: proposal first, then answer/response/text; raw JSON only as a last resort. No length cut.
+function draftText(d){
+  const pick=v=>{
+    if(typeof v==="string")return v.trim()?v:"";
+    if(v&&typeof v==="object"){for(const k of ["text","proposal","content","draft","answer","response"]){if(typeof v[k]==="string"&&v[k].trim())return v[k];}}
+    return "";
+  };
+  if(d&&typeof d==="object"){for(const k of ["proposal","answer","response","text"]){const t=pick(d[k]);if(t)return t;}}
+  return typeof d==="string"&&d.trim()?d:JSON.stringify(d,null,2);
+}
 function showAI(t){$("aiOut").style.display="block";$("aiOut").textContent=t;}
 $("aiClearKey").onclick=()=>{$("ai-key").value="";sessionStorage.removeItem("story-ai-key");$("status").textContent="AI key cleared";};
 $("ai-key").addEventListener("change",e=>{if(e.target.value)sessionStorage.setItem("story-ai-key",e.target.value);});
@@ -267,7 +277,7 @@ $("fedDraftBtn").onclick=async()=>{
   try{
     const r=await fetch("https://nhcf-hydra.vercel.app/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:assembledPrompt()})});
     const d=await r.json();
-    showAI(d.answer||d.response||d.text||JSON.stringify(d).slice(0,1000));
+    showAI(draftText(d));
   }catch(e){showAI("Federation AI call failed: "+e.message+" — Hydra key may not be set on the host yet.");}
 };
 
